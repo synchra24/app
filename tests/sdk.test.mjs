@@ -511,6 +511,7 @@ test('content sheets are capability gated and send the versioned schema through 
   assert.deepEqual(await app.openSheet({version:1,title:'Parameters',content:[],actions:[{id:'apply',label:'Apply',kind:'submit'}]}),{supported:false});
   assert.equal(messages.length,0);
   win.__SYNCHRA_CAPABILITIES__={nativeSheet:1};
+  const caps=app.getCapabilities();assert.equal(caps.nativeSheet,1);caps.nativeSheet=0;assert.equal(app.getCapabilities().nativeSheet,1);
   const result=await app.openSheet({version:1,title:'Parameters',content:[{type:'toggle',name:'ready',label:'Ready',value:false}],actions:[{id:'apply',label:'Apply',kind:'submit'}]},{id:'content-1'});
   assert.equal(result.values.ready,true);assert.equal(messages[0].event,'app.sheet.open');assert.equal(messages[0].payload.token,'service-a');assert.equal(messages[0].payload.sheet_id,'content-1');
   assert.deepEqual(await app.closeSheet('content-1'),{supported:true,closed:true});assert.equal(messages[1].event,'app.sheet.close');

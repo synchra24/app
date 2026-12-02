@@ -665,6 +665,11 @@ export class SynchraApp {
       : "mobile";
   }
 
+  /** A snapshot of numeric host capabilities, suitable for App UI feature detection. */
+  getCapabilities(): Record<string, number> {
+    return Object.fromEntries(Object.entries(this.nativeWindow?.__SYNCHRA_CAPABILITIES__ ?? {}).filter((entry): entry is [string,number] => typeof entry[1] === "number" && Number.isFinite(entry[1])));
+  }
+
   /** Opens schema content in the native app sheet; web hosts return supported:false. */
   openSheet(definition: SheetDefinition, options: {id?: string} = {}): Promise<SheetResult> {
     if (this.getRuntime() !== "mobile" || this.nativeWindow?.__SYNCHRA_CAPABILITIES__?.nativeSheet !== 1) return Promise.resolve({supported:false});
