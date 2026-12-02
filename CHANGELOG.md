@@ -16,3 +16,7 @@
 - Типизированный ответ о недоступности мобильных действий в вебе; обработчикам старых клиентов требуется проверка ignored.
 - Исправлены потеря синхронного ответа, сохранение null в ответе и очистка общих обработчиков при уничтожении нескольких клиентов.
 - Ошибки моста сохраняют код и статус; документация обновлена для веба и мобильного приложения.
+
+## 1.2.0
+- Native content sheet API `openSheet` / `closeSheet` and typed schema v1.
+- Capability-gated unsupported result for web/older hosts; cancellable, correlated native sessions.

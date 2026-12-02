@@ -302,3 +302,15 @@ unsubscribe();
 ```
 
 `onBack` принимает `() => void | Promise<void>` и возвращает отписку. Активен один обработчик на экземпляр SDK. События другой сессии игнорируются; повторные события не запускают параллельные обработчики. `setNavigationState` возвращает `{ supported: boolean }`. Заголовок ограничен 120 символами; пустое значение восстанавливает имя сервиса. При `supported: false` оставляйте собственную кнопку возврата. API не меняет историю веб-браузера и не перехватывает навигацию карточки из встроенного виджета. Отписка, `destroy()`, перезагрузка и смена компании снимают внутренний перехват. Реализовано событиями моста `app.navigation.state` и `app.navigation.back`; токен и session_id передаются SDK автоматически.
+
+### Native content sheets (1.2.0)
+
+`openSheet(definition, {id?})` opens a version-1 declarative content sheet when the mobile
+host advertises `nativeSheet:1`; otherwise it returns `{supported:false}`. Prefer
+App UI `s24-sheet.show(definition)` for automatic web fallback. `closeSheet(id)` cancels
+a matching sheet. The result is `{supported:true,cancelled:true}` or
+`{supported:true,cancelled:false,action,values}`. The native host validates the content,
+service token, chosen values and request/session correlation. Definitions support text,
+sections, dividers, input/select/toggle fields and submit/reset/cancel actions. Reset
+changes only the draft. HTML, scripts and arbitrary native component properties are not
+accepted. Business validation and persistence remain in your service backend.

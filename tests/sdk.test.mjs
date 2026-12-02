@@ -503,3 +503,15 @@ test("navigation reports unsupported hosts without native requests",async()=>{
  const calls=[];native((message)=>calls.push(message),'web');const app=client();
  assert.equal((await app.setNavigationState({canGoBack:false})).supported,false);assert.equal(calls.length,0);
 });
+
+test('content sheets are capability gated and send the versioned schema through the authenticated bridge',async()=>{
+  const messages=[];
+  const win=native((message,answer)=>{messages.push(message);answer(message.event==='app.sheet.open'?{supported:true,cancelled:false,action:'apply',values:{ready:true}}:{supported:true,closed:true});});
+  const app=client();
+  assert.deepEqual(await app.openSheet({version:1,title:'Parameters',content:[],actions:[{id:'apply',label:'Apply',kind:'submit'}]}),{supported:false});
+  assert.equal(messages.length,0);
+  win.__SYNCHRA_CAPABILITIES__={nativeSheet:1};
+  const result=await app.openSheet({version:1,title:'Parameters',content:[{type:'toggle',name:'ready',label:'Ready',value:false}],actions:[{id:'apply',label:'Apply',kind:'submit'}]},{id:'content-1'});
+  assert.equal(result.values.ready,true);assert.equal(messages[0].event,'app.sheet.open');assert.equal(messages[0].payload.token,'service-a');assert.equal(messages[0].payload.sheet_id,'content-1');
+  assert.deepEqual(await app.closeSheet('content-1'),{supported:true,closed:true});assert.equal(messages[1].event,'app.sheet.close');
+});

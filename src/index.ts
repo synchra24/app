@@ -1,4 +1,24 @@
+export type SheetValues = Record<string, string | boolean>;
+export type SheetNode =
+    | { type: 'text'; text: string; tone?: 'default' | 'secondary' }
+    | { type: 'divider' }
+    | { type: 'section'; title: string; description?: string; children: SheetNode[] }
+    | { type: 'input'; name: string; label: string; description?: string; placeholder?: string; value?: string; required?: boolean; disabled?: boolean; multiline?: boolean; maxLength?: number }
+    | { type: 'select'; name: string; label: string; description?: string; placeholder?: string; value?: string; required?: boolean; disabled?: boolean; options: { value: string; label: string; disabled?: boolean }[] }
+    | { type: 'toggle'; name: string; label: string; description?: string; value?: boolean; disabled?: boolean };
+export interface SheetDefinition {
+    version: 1;
+    title: string;
+    description?: string;
+    content: SheetNode[];
+    actions: { id: string; label: string; kind: 'submit' | 'cancel' | 'reset'; primary?: boolean }[];
+    resetValues?: SheetValues;
+}
+export interface SheetResult { supported: boolean; cancelled?: boolean; action?: string; values?: SheetValues; sheet_id?: string }
+
 export type SynchraBridgeEvent =
+  | "app.sheet.open"
+  | "app.sheet.close"
   | "api.request"
   | "theme.state"
   | "theme.apperance"
@@ -643,6 +663,18 @@ export class SynchraApp {
     return this.hostOrigin || !this.nativeWindow?.ReactNativeWebView
       ? "web"
       : "mobile";
+  }
+
+  /** Opens schema content in the native app sheet; web hosts return supported:false. */
+  openSheet(definition: SheetDefinition, options: {id?: string} = {}): Promise<SheetResult> {
+    if (this.getRuntime() !== "mobile" || this.nativeWindow?.__SYNCHRA_CAPABILITIES__?.nativeSheet !== 1) return Promise.resolve({supported:false});
+    const sheet_id = options.id ?? `sheet_${createUniqId()}`;
+    return this.requestPayload("app.sheet.open", {sheet_id, definition}, 24 * 60 * 60 * 1000);
+  }
+
+  closeSheet(id: string): Promise<{supported:boolean;closed?:boolean}> {
+    if (this.getRuntime() !== "mobile" || this.nativeWindow?.__SYNCHRA_CAPABILITIES__?.nativeSheet !== 1) return Promise.resolve({supported:false});
+    return this.requestPayload("app.sheet.close", {sheet_id:id});
   }
 
   /** Register the active service's internal back action. Call the returned cleanup on unmount. */
