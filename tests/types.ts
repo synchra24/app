@@ -48,3 +48,7 @@ async function useSdk() {
   return value;
 }
 void useSdk;
+
+const disposeNavigation = client.onBack(async () => {});
+void client.setNavigationState({ canGoBack: true, title: "Settings" });
+disposeNavigation();

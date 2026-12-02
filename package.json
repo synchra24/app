@@ -1,6 +1,6 @@
 {
   "name": "@synchra24/app",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "TypeScript SDK for Synchra.24 services and widgets in web and mobile hosts.",
   "type": "module",
   "sideEffects": false,

@@ -478,3 +478,28 @@ test("synchronous variables preserve false, zero and empty string rather than tr
   assert.equal(api.getVariable("count"), 0);
   assert.equal(api.getVariable("label"), "");
 });
+
+
+test("navigation uses one active session and cleanup restores native exit", async () => {
+ const calls=[];
+ const target=native((message,reply)=>{calls.push(message);reply({supported:true});});
+ target.__SYNCHRA_CAPABILITIES__={serviceNavigation:1};
+ const app=client();let back=0;
+ await assert.rejects(app.setNavigationState({canGoBack:true}),/Register onBack/);
+ const unsubscribe=app.onBack(()=>{back++;});
+ assert.equal((await app.setNavigationState({canGoBack:true,title:'Settings'})).supported,true);
+ const state=calls.at(-1).payload;
+ target.onNativeMessage(JSON.stringify({event:'app.navigation.back',payload:{session_id:'old'}}));assert.equal(back,0);
+ target.onNativeMessage(JSON.stringify({event:'app.navigation.back',payload:{session_id:state.session_id}}));assert.equal(back,1);
+ unsubscribe();await Promise.resolve();assert.equal(calls.at(-1).payload.can_go_back,false);
+ target.onNativeMessage(JSON.stringify({event:'app.navigation.back',payload:{session_id:state.session_id}}));assert.equal(back,1);
+ const unsubscribeOld=app.onBack(()=>{back+=10;});
+ app.onBack(()=>{back+=100;});unsubscribeOld();
+ target.onNativeMessage(JSON.stringify({event:'app.navigation.back',payload:{session_id:state.session_id}}));assert.equal(back,101);
+ app.destroy();assert.equal(calls.at(-1).payload.can_go_back,false);
+});
+
+test("navigation reports unsupported hosts without native requests",async()=>{
+ const calls=[];native((message)=>calls.push(message),'web');const app=client();
+ assert.equal((await app.setNavigationState({canGoBack:false})).supported,false);assert.equal(calls.length,0);
+});

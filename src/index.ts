@@ -14,6 +14,8 @@ export type SynchraBridgeEvent =
   | "app.s3.image.get"
   | "app.s3.file.get"
   | "app.navigation.open"
+  | "app.navigation.state"
+  | "app.navigation.back"
   | "app.snackbar.show"
   | "app.modal.open"
   | "app.provider.context"
@@ -194,6 +196,11 @@ export interface SynchraS3AssetPayload {
   source_url: string;
 }
 
+export interface SynchraNavigationState {
+  canGoBack: boolean;
+  title?: string;
+}
+
 export interface SynchraNavigationPayload {
   screen?: string;
   params?: Record<string, unknown>;
@@ -294,6 +301,7 @@ interface SynchraNativeWindow extends Window {
   onNativeMessage?: (message: string) => void;
   __SYNCHRA_THEME__?: SynchraThemePayload;
   __SYNCHRA_RUNTIME__?: SynchraRuntime;
+  __SYNCHRA_CAPABILITIES__?: Record<string, number>;
   getSynchraRuntime?: () => SynchraRuntime;
 }
 
@@ -407,6 +415,10 @@ export class SynchraApp {
     Set<(payload: unknown) => void>
   >();
   private destroyed = false;
+  private navigationSession?: string;
+  private navigationCallback?: () => void | Promise<void>;
+  private navigationListener?: (payload: unknown) => void;
+  private navigationDispose?: () => void;
 
   constructor(token: string, options: SynchraAppOptions = {}) {
     this.token = token;
@@ -438,6 +450,7 @@ export class SynchraApp {
   }
 
   destroy() {
+    this.navigationDispose?.();
     this.destroyed = true;
     this.cleanups.forEach((cleanup) => cleanup());
     this.cleanups.clear();
@@ -630,6 +643,48 @@ export class SynchraApp {
     return this.hostOrigin || !this.nativeWindow?.ReactNativeWebView
       ? "web"
       : "mobile";
+  }
+
+  /** Register the active service's internal back action. Call the returned cleanup on unmount. */
+  onBack(callback: () => void | Promise<void>): () => void {
+    if (typeof callback !== "function") throw new TypeError("onBack requires a callback");
+    if (this.destroyed) return () => undefined;
+    if (this.navigationListener) this.listeners.get("app.navigation.back")?.delete(this.navigationListener);
+    if (this.navigationDispose) this.cleanups.delete(this.navigationDispose);
+    this.navigationSession ??= globalThis.crypto?.randomUUID?.() ?? `nav_${createUniqId().replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    this.navigationCallback = callback;
+    let busy = false;
+    const listener = async (payload: unknown) => {
+      if (!payload || typeof payload !== "object" || (payload as { session_id?: string }).session_id !== this.navigationSession || busy) return;
+      busy = true;
+      try { await callback(); } catch (error) { console.error("Service navigation failed", error); } finally { busy = false; }
+    };
+    this.navigationListener = listener;
+    const listeners = this.listeners.get("app.navigation.back") ?? new Set<(payload: unknown) => void>();
+    listeners.add(listener);
+    this.listeners.set("app.navigation.back", listeners);
+    const dispose = () => {
+      listeners.delete(listener);
+      this.cleanups.delete(dispose);
+      if (this.navigationListener !== listener) return;
+      this.navigationCallback = undefined;
+      this.navigationListener = undefined;
+      this.navigationDispose = undefined;
+      void this.setNavigationState({canGoBack:false}).catch(() => undefined);
+    };
+    this.navigationDispose = dispose;
+    this.cleanups.add(dispose);
+    return dispose;
+  }
+
+  /** Update the native header and choose internal back versus leaving this service. */
+  setNavigationState(state: SynchraNavigationState): Promise<{ supported: boolean }> {
+    if (!state || typeof state.canGoBack !== "boolean" || (state.title !== undefined && (typeof state.title !== "string" || state.title.length > 120))) return Promise.reject(new TypeError("Invalid navigation state"));
+    if (this.destroyed) return Promise.reject(new Error("SynchraApp instance destroyed"));
+    if (this.getRuntime() !== "mobile" || this.nativeWindow?.__SYNCHRA_CAPABILITIES__?.serviceNavigation !== 1) return Promise.resolve({supported:false});
+    if (state.canGoBack && !this.navigationCallback) return Promise.reject(new Error("Register onBack before enabling internal navigation"));
+    this.navigationSession ??= globalThis.crypto?.randomUUID?.() ?? `nav_${createUniqId().replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    return this.requestPayload("app.navigation.state", {session_id:this.navigationSession,can_go_back:state.canGoBack,title:state.title ?? ""});
   }
 
   getWidgetContext<T = Record<string, unknown>>() {
